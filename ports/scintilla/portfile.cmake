@@ -1,6 +1,6 @@
 vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
-vcpkg_download_distfile(ARCHIVE URLS "https://www.scintilla.org/scintilla567.zip" FILENAME "scintilla567.zip"
-    SHA512 ad25da6b8781fbb55a2e2904f6331c02817765f8abffdbbfe619890761e609f8490ebbc1261a03d6520846f9496cb65e7fbebbde09c46775959b38a7a02adfaf)
+vcpkg_download_distfile(ARCHIVE URLS "https://www.scintilla.org/scintilla569.zip" FILENAME "scintilla569.zip"
+    SHA512 f88d50f6a4381f0fcb035342822e91bc165c31bf325432a35aec6d5f684ebe439b529382de0164231c911e384b542bf2f1e1de69d99943b0ae27c5fef205255f)
 # Keep the upstream Qt control, using its UTF-8 paths without Qt5Compat codecs.
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES utf8-only.patch)
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" "${CMAKE_CURRENT_LIST_DIR}/ScintillaConfig.cmake.in" DESTINATION "${SOURCE_PATH}")

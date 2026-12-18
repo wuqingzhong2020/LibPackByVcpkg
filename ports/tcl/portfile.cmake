@@ -61,6 +61,9 @@ if(VCPKG_TARGET_IS_WINDOWS AND NOT VCPKG_TARGET_IS_MINGW)
     set(ZLIB_BASENAME "z")
     if(EXISTS "${CURRENT_INSTALLED_DIR}/lib/zs.lib")
         set(ZLIB_BASENAME "zs")
+    elseif(EXISTS "${CURRENT_INSTALLED_DIR}/lib/libz.lib")
+        # zlib 1.4 renamed z/zd -> libz/libzd.
+        set(ZLIB_BASENAME "libz")
     endif()
 
     vcpkg_install_nmake(

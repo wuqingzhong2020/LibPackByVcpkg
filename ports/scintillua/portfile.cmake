@@ -1,6 +1,6 @@
 vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
-vcpkg_download_distfile(ARCHIVE URLS "https://github.com/orbitalquark/scintillua/archive/34495ab09b9e7f064295c4cddc82b66cb5cb0a27.tar.gz" FILENAME "orbitalquark-scintillua-34495ab09b9e7f064295c4cddc82b66cb5cb0a27.tar.gz"
-    SHA512 eb2169227b30ad6f8892a40d4f5ddb30455b103acea4678ce98d822aab8822022e83d2833496c742e6849054a23ad4b0b673781166ae995b5a60468e80e7280f)
+vcpkg_download_distfile(ARCHIVE URLS "https://github.com/orbitalquark/scintillua/archive/22d9c215aa121d91cab4726c40887a174d210a62.tar.gz" FILENAME "orbitalquark-scintillua-22d9c215aa121d91cab4726c40887a174d210a62.tar.gz"
+    SHA512 4119a90fbfb28bd5f454f5b38c05c6199d6cb6f204537ecde355c7ef9dcb05cef7fadb5dcdb49e14db0eca3b775d965dbf8d80039c10006ce1c91c94747e32b6)
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}" PATCHES shared-api.patch)
 file(COPY "${CMAKE_CURRENT_LIST_DIR}/CMakeLists.txt" "${CMAKE_CURRENT_LIST_DIR}/ScintilluaConfig.cmake.in" DESTINATION "${SOURCE_PATH}")
 vcpkg_cmake_configure(SOURCE_PATH "${SOURCE_PATH}")

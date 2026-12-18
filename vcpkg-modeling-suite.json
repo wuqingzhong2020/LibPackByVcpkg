@@ -1,0 +1,77 @@
+{
+  "name": "modeling-suite-sdk",
+  "version-string": "0.1.0",
+  "description": "Third-party SDK for PointCloudReverseModeling (reverse and parametric modeling)",
+  "dependencies": [
+    "eigen3",
+    "freetype",
+    "gtest",
+    "nlohmann-json",
+    {
+      "name": "opencascade",
+      "$comment": "OCCT 8.0.1；不启用 vtk feature，VTK 由独立库提供",
+      "default-features": false,
+      "features": [
+        "freetype",
+        "rapidjson",
+        "tbb"
+      ]
+    },
+    "openssl",
+    {
+      "name": "pcl",
+      "$comment": "仅 common/io；不启用 visualization，避免引入 VTK",
+      "default-features": false
+    },
+    "pybind11",
+    {
+      "name": "python3",
+      "$comment": "本地 overlay：3.15.2；自由线程共享 SDK"
+    },
+    "qhull",
+    {
+      "name": "qtbase",
+      "$comment": "Qt6 Widgets/OpenGL；应用工作台使用",
+      "default-features": false,
+      "features": [
+        "gui",
+        "opengl",
+        "widgets"
+      ]
+    },
+    {
+      "name": "qtbase",
+      "$comment": "Windows 部署工具；不作为业务程序运行依赖。",
+      "default-features": false,
+      "features": [
+        "windeployqt"
+      ],
+      "platform": "windows"
+    },
+    {
+      "name": "qt-advanced-docking-system",
+      "$comment": "Qt6 停靠布局；应用工作台使用。"
+    },
+    {
+      "name": "saribbon",
+      "$comment": "本地 overlay：2.11.0；Qt Ribbon 控件。"
+    }
+  ],
+  "overrides": [
+    {
+      "name": "openssl",
+      "version": "3.6.5",
+      "port-version": 2
+    },
+    {
+      "name": "fast-float",
+      "version": "8.0.0",
+      "port-version": 1
+    },
+    {
+      "name": "octomap",
+      "version": "1.10.1"
+    }
+  ],
+  "$comment": "覆盖 PointCloudReverseModeling 的直接依赖；官方端口取当前 baseline 的 registry 最新版本（openssl 固定 3.6.5#2）。OCCT 不启用 vtk feature，VTK 不在本清单内。"
+}

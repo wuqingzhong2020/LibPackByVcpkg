@@ -2,7 +2,9 @@
 
 本仓库优先使用 vcpkg 官方配方。小范围的安装兼容处理放在 `scripts/port-fixes/`，不复制官方 port。`ports/` 只放确需自定义的部分，由根目录 `vcpkg-configuration.json` 注册为 overlay。
 
-以下以固定 baseline `a073c28e52d920cb2465a17512324b3b6684d03a` 为比较对象。目前有 13 个自定义 ports；`at-spi2-core`、`ompl`、`vtk`、`fmt`、`icu`、`octomap`、`qtbase` 均使用官方 port。`at-spi2-core`、`ompl`、`vtk`、`octomap`、`qtbase` 的兼容处理仅在 Linux 加载，fmt 的选项处理用于两平台，ICU 的标准修正仅用于 Windows。
+以下以当前 baseline `eecf7c2a5db0c23fd0a9830007c9a0c26076ed74` 为参考。目前有 14 个自定义 ports；`at-spi2-core`、`ompl`、`fmt`、`icu`、`octomap`、`qtbase` 使用官方 port 加兼容脚本，`vtk` 改用本地 port（官方 port 停留在 ParaView 分支的 `9.3.0-pv5.12.1`）。`at-spi2-core`、`ompl`、`octomap`、`qtbase` 的兼容处理仅在 Linux 加载，fmt 的选项处理用于两平台，ICU 的标准修正仅用于 Windows。
+
+**为什么要自己维护这些 port：** 只有当官方 registry 没有该库、官方 port 版本被上游/其它项目分支锁死（如 VTK 停在 ParaView 分支）、或官方同名 port 的行为与本项目需求不符（如 `python3` 需要自由线程 ABI 与 `CPython::Python`、`scintilla` 需要 Qt6 而非 Win32 构建、`cgal` 需要许可白名单）时，才在 `ports/` 建立或替换配方。官方 port 能解决的问题优先用官方 port + `scripts/port-fixes/` 兼容脚本，不复制整份配方。每个本地 port 的原因和验证范围在下方各节说明。
 
 | Port | 版本 | 保留本地配方的主要原因 |
 | --- | --- | --- |
@@ -12,15 +14,53 @@
 | [nodeeditor](#nodeeditor) | 3.0.16 | 补充 QtNodes，修复安装后头文件与依赖查找 |
 | [pinocchio](#pinocchio) | 4.1.0 | 补充机器人算法库，明确启用 URDF 与 Coal 碰撞功能 |
 | [saribbon](#saribbon) | 2.8.0 | 补充 Qt Ribbon 控件，修复编码、生成头与导出配置 |
-| [scintillua](#scintillua) | 6.7 | 补充 Lua 着色库，与公共 Lua、LPeg、Lexilla 配套 |
+| [scintillua](#scintillua) | 6.8 | 补充 Lua 着色库，与公共 Lua、LPeg、Lexilla 配套 |
 | [tk](#tk) | 9.0.3 | 补充独立 Tk GUI 库，与公共 Tcl 配套 |
 | [cgal](#cgal) | 6.2.1 | 按商用闭源要求审核模块与头文件，排除 GPL 模块及依赖它们的头文件 |
-| [scintilla](#scintilla) | 5.6.7 | 将原 Win32 构建改为两平台共用的 Qt6 控件构建 |
-| [lexilla](#lexilla) | 5.4.6 | 提供跨平台 CMake 包及 Scintillua 需要的支持层 |
+| [scintilla](#scintilla) | 5.6.9 | 将原 Win32 构建改为两平台共用的 Qt6 控件构建 |
+| [lexilla](#lexilla) | 5.6.0 | 提供跨平台 CMake 包及 Scintillua 需要的支持层 |
 | [tcl](#tcl) | 9.0.3 | 为 Linux 上独立构建 Tk 保留配置模板 |
-| [python3](#python3) | 3.15.2 | 使用上游原生构建系统，提供自由线程共享 SDK |
+| [vtk](#vtk) | 9.7.2 | 官方 port 停留在 ParaView 分支，改用上游最新稳定版；OCCT 不再依赖 VTK |
 
 每个目录的 `vcpkg.json` 声明版本、依赖和 features；`portfile.cmake` 固定源码、校验值和构建选项；补丁或额外 CMake 文件记录实际差异。具体代码以这些文件为准。
+
+## 版本由哪几层决定
+
+| 层次 | 位置 | 作用 | 维护方式 |
+| --- | --- | --- | --- |
+| 官方 vcpkg 工具与 registry | `config.ini` 的 `VCPKG_ROOT` 指向的外部 checkout | 提供命令、官方 port 源码、补丁与 `versions` 数据 | 用户独立维护，本仓库脚本不修改它 |
+| registry baseline | [vcpkg-configuration.json](../vcpkg-configuration.json) | 固定官方未 override 的传递依赖 | 本仓库决定，升级时显式修改 |
+| `overrides` | [vcpkg.json](../vcpkg.json)、[vcpkg-modeling-suite.json](../vcpkg-modeling-suite.json) | 固定直接使用的官方库版本（含 `port-version`） | 本仓库决定 |
+| 本地 overlay port | [ports/](../ports) | 官方没有或需替换/定制的 port | 本仓库自行维护 |
+| 官方 port 兼容脚本 | [scripts/port-fixes/](../scripts/port-fixes) | 保留官方配方，仅注入选项或安装后处理 | 计入对应包 ABI |
+
+官方 port 的源码、补丁与依赖由 vcpkg 维护；本仓库通过 baseline 和 `overrides` 选择版本。Qt 模块不单独 override，随 baseline 解析；Boost 只固定完整入口，各 `boost-*` 组件由 baseline 提供，升级时必须一起核对。未固定的传递依赖由 baseline 与依赖边求解，更新 baseline 后必须查看 `plan` 的完整结果。
+
+## 当前维护版本（2026-12-18 重建后）
+
+- **baseline**：`eecf7c2a5db0c23fd0a9830007c9a0c26076ed74`。
+- 官方端口取 registry 最新版本；`overrides` 只保留三个兼容例外：
+  - `openssl 3.6.5#2`：registry 当前 3.5.10 是从 EOL 3.6 回退的 LTS，版本号反而更低。
+  - `fast-float 8.0.0#1`：本地 VTK 9.7.2 要求 8.x，9.0.0 被其 `find_package` 拒绝。
+  - `octomap 1.10.1`：本地 coal 要求 1.x，2.0.1 与其 `find_package(octomap 1.8.0)` 不兼容。
+- **本地 overlay ports**：cccorelib 2024.04.10、cgal 6.2.1#1、coal 3.0.4、ifcopenshell 0.8.6、lexilla 5.6.0、nodeeditor 3.0.16、pinocchio 4.1.0、python3 3.15.2、saribbon 2.8.0、scintilla 5.6.9、scintillua 6.8、tcl 9.0.3#3、tk 9.0.3、vtk 9.7.2。
+- **关键官方库**：Qt 全套 6.12.1（Windows 10 支持的版本上限）、OpenCV 4.14.0、PCL 1.15.1、OCCT 8.0.1#1（不含 `vtk` feature）、Boost 1.92.0 随 baseline、fmt 12.2.0#1。
+- `CPP_STANDARD_OVERRIDES = assimp=cpp17, vtk=cpp17`：assimp 是已验证的 IFC 比较运算符重载歧义回退；VTK 9.7.2 沿用 C++17，尚未按 C++20 重新实测（见下方 vtk 一节）。
+- 安装树 `install_vc143_cpp20/`，triplet `x64-windows-v143-cpp20`。**Linux/WSL 本轮未验证**。
+
+> 2026-12-17~18 的全量重建中，外部 vcpkg checkout 更新导致 `scripts/ports.cmake` 等构建脚本哈希变化，所有已安装包 ABI 失效，触发整轮重编。上表是重建完成后的最终状态。
+
+**验证结果（2026-12-18）**：`python build.py verify --config both` 通过，Release 与 Debug 各 **27/27** 项消费用例全部通过（含 VTK 9.7.2 的 `vision`、OCCT/IFC、Qt、Python、Tcl/Tk 等）。报告位于 `BUILD_DIR/reports/verify-full.json`。Linux/WSL 本轮未验证。
+
+## 升级流程
+
+1. **判断归属**：库在 `ports/` 中 → 本地 port；否则为官方 port，先确认官方 registry 是否已含目标上游版本，再决定改 baseline/`overrides` 还是新建 overlay。官方 port 的兼容需求优先放进 `scripts/port-fixes/`。
+2. **修改来源**：本地 port 改 `ports/<库>/vcpkg.json` + `portfile.cmake`（源码提交、校验值、补丁、选项），并同步根清单里的 `$comment` 与本文档；官方 port 改 baseline/`overrides`。
+3. **验证补丁与依赖**：逐个确认现有补丁仍能应用且仍有必要；检查导出配置、DLL 导出、依赖声明。若影响一组库（Scintilla/Lexilla/Scintillua、Tcl/Tk、Pinocchio/Coal、urdfdom/urdfdom-headers），成组验证。
+4. **构建**：`python build.py build`（Windows 用 `python`，Ubuntu/WSL 用 `python3`）；已安装且 ABI 未变的包会复用。
+5. **消费验证**：`python build.py verify --config both`，并检查实际 DLL/共享库与加载路径；`python build.py licenses` 复核许可。
+6. **标准与平台**：C++20 优先，只有确认无法编译才在 `CPP_STANDARD_OVERRIDES` 回退并记录；升级 Windows 依赖后同步评估 Ubuntu/GCC 16；Qt 保持 6.12.x 以满足 Windows 10。
+7. **回退**：失败时回退 `vcpkg-configuration.json`、清单、`ports/`、`scripts/port-fixes/` 与本文档到升级前状态，重新 `plan`/`build`；不手工混合不同 baseline 的安装记录。
 
 ## at-spi2-core（官方 port）
 
@@ -86,13 +126,26 @@ Linux/GCC 16.2.0 的两种配置也已通过完整构建与消费验证，保留
 
 实现：[空目录清理脚本](../scripts/port-fixes/remove-empty-bin.cmake)。
 
-## vtk（官方 port）
+## vtk（本地 port）
 
-**做了什么：** 使用官方 9.3.0-pv5.12.1#18 配方，共用 OMPL 的空目录清理脚本。当前清单仅启用 `opengl`、`tbb`，没有启用 `python` feature；官方维护其全部源码、补丁和辅助文件。
+**当前版本：** 上游 `9.7.2`，源码 `https://github.com/Kitware/VTK` tag `v9.7.2`，启用 `opengl`、`tbb` feature，模块范围接近官方 port 的 `StandAlone + Rendering + Views`。清单不启用 Python/Qt/MPI/CUDA/VTKm。
 
-**为什么：** 工具移到 `tools/vtk` 后可能留下空 `bin` 目录，需在严格安装检查前清理。后处理脚本由 vcpkg 自动计入包的 ABI 标识。
+**做了什么：**
 
-实现：[空目录清理脚本](../scripts/port-fixes/remove-empty-bin.cmake)。
+- 固定 9.7.2 GitHub archive 与校验值，替代官方 `9.3.0-pv5.12.1`（ParaView 5.12.0 分支，官方最新也只到 `#20`）。
+- 关闭测试/示例/远程模块、Python 包装、Tk、Ospray；启用 OpenGL 相关模块与 TBB 后端。
+- OCCT 侧关闭 `opencascade[vtk]`：不再编译 `TKIVtk`，`OpenCASCADEConfig.cmake` 不含 `find_dependency(VTK)`，VTK 作为独立库存在。
+- 第三方依赖：`VTK_USE_EXTERNAL=OFF`，全部走 VTK 内置子树。VTK 9.7 会逐个 `find_package` 所有启用的第三方外部包，而 vcpkg registry 未全覆盖（`scn`、`token`、`ogg`、`theora` 等都没有对应 port），逐项禁用只能解决一部分；改为内置后一次性绕过整轮查找。
+- 显式关闭 vcpkg 未提供的可选模块：`CommonArchive`、`fides`、`xdmf3`；并把新增的 `vtkWrapJavaScript-9.7`、`vtkWrapSerDes-9.7` 与既有工具一起移到 `tools/vtk`，避免安装后检查因 `bin/` 中的可执行文件失败。
+- 依赖版本联动：`fast-float` 固定 8.0.0#1（见“当前维护版本”）；`double-conversion`、`eigen3`、`expat`、`exprtk`、`fmt`、`freetype`、`gl2ps`、`glew`、`hdf5[hl,zlib]`、`jsoncpp`、`libjpeg-turbo`、`liblzma`、`libpng`、`libxml2[zlib]`、`lz4`、`nlohmann-json`、`pegtl`、`pugixml`、`tiff`、`utfcpp`、`verdict`、`zlib` 由 registry 取最新。
+
+**为什么保留本地 port：** 官方 vcpkg 的 VTK 停留在 ParaView 5.12 分支的 `9.3.0-pv5.12.1`，无论升级 baseline 还是加 override 都拿不到上游稳定版；而参数化建模渲染需要较新的 VTK。OCCT 不再依赖 VTK，使两者可以独立升级，未来由应用侧自建 OCCT→VTK 数据桥接（复用现有三角剖分与显示数据提取代码），不依赖 `TKIVtk`。
+
+**标准说明：** 当前沿用 `vtk=cpp17`。VTK 9.3 的回退原因是内置 DIY2 使用 C++20 已移除的 allocator 成员；9.7 可能已修复，但本轮未按 C++20 重新实测，暂不回退或移除该例外。
+
+**构建环境注意：** 仓库路径较深，qtdeclarative 的 `.rcc/qmlcache` 对象路径曾达到 262 字符超过 MAX_PATH(260)（`cl.exe` 的 `/Fo` 不接受），因此 `config.ini` 的 Windows `BUILD_DIR` 使用短路径 `D:/b`，构建树为 `D:\b\b`。VTK 全量 Debug+Release 构建约 50 分钟、占用数十 GB，需要预留磁盘空间。
+
+实现：[配方](../ports/vtk/vcpkg.json)、[portfile](../ports/vtk/portfile.cmake)。
 
 ## coal
 
@@ -160,7 +213,7 @@ Linux/GCC 16.2.0 的两种配置也已通过完整构建与消费验证，保留
 
 ## tcl
 
-**做了什么：** 复制固定 baseline 的 Tcl 9.0.3 配方和原生补丁。新增的功能仅在 Unix 安装阶段：将 `tclConfig.sh` 保存为包含 `@TCL_PREFIX@`、`@TCL_SOURCE@` 占位符的模板，放到 `share/tcl`，供 Tk 使用。Windows 构建沿用原生实现。
+**做了什么：** 复制固定 baseline 的 Tcl 9.0.3 配方和原生补丁。新增的功能仅在 Unix 安装阶段：将 `tclConfig.sh` 保存为包含 `@TCL_PREFIX@`、`@TCL_SOURCE@` 占位符的模板，放到 `share/tcl`，供 Tk 使用。Windows 构建沿用原生实现，并按实际安装文件名探测 zlib 导入库（`libz.lib`/`libzd.lib`，zlib 1.4 由旧名 `z.lib`/`zd.lib` 改名而来）。
 
 **为什么：** 原配方会清理这些带构建路径的配置脚本，而独立 Tk 构建又需要它们。模板可以在 Tk 自己的构建目录中填入当次路径，避免 Tk 读取 Tcl 的临时构建树；清理构建树或从二进制缓存恢复 Tcl 后仍有明确的配置输入。该路径已在 Ubuntu 26.04.1 / GCC 16.2.0 完成 Tcl、Tk 的 Debug、Release 构建与严格安装检查。
 
@@ -190,7 +243,7 @@ Linux 额外修正两处实际构建问题：GCC 16 默认采用 C23，`strchr` 
 
 **做了什么：** 固定上游 `v3.15.2` 及源码校验值。Windows 直接调用 PCbuild/MSBuild，Linux 调用 configure/make；构建 x64、无 GIL 的 Release/Debug 共享库，关闭 JIT、tail-call、pip 和测试模块。保留正常标准库以及 ctypes、decimal、SSL/hashlib、SQLite、zlib、bz2、lzma、zstd、XML 模块。libffi、mpdecimal、zlib、OpenSSL、SQLite3、zstd、bzip2、liblzma、Expat 均由 vcpkg 公共 ports 提供，使用对应 Release/Debug 动态库。保留 CPython 配套的内置 mimalloc 与 HACL。
 
-**为什么：** 需要 CPython 3.15 自由线程接口，同时复用 SDK 已有的公共 C 库。Windows 设置 `KillPython=false`，跳过 PCbuild 的进程清理任务；补丁让扩展链接 vcpkg 导入库，不构建内置 Expat 或下载 CPython externals。Linux 显式传入库路径并限定 pkg-config 到当前配置的 SDK 目录，使用 `--with-system-expat`。安装时处理 DLL 依赖、相对 RUNPATH 与 sysconfig，使解释器和 SDK 可以整体搬迁。
+**为什么：** 需要 CPython 3.15 自由线程接口，同时复用 SDK 已有的公共 C 库。Windows 设置 `KillPython=false`，跳过 PCbuild 的进程清理任务（该目标使用 MSBuild 内联任务，本机环境会因权限报 MSB4175）；补丁让扩展链接 vcpkg 导入库，不构建内置 Expat 或下载 CPython externals。Linux 显式传入库路径并限定 pkg-config 到当前配置的 SDK 目录，使用 `--with-system-expat`。安装时处理 DLL 依赖、相对 RUNPATH 与 sysconfig，使解释器和 SDK 可以整体搬迁。
 
 当前明确不引入 Tcl/Tk、GNU Readline：Windows 使用 `IncludeTkinter=false`，Linux 在 `Setup.local` 中禁用 `_tkinter`、`readline`，同时传入 `--without-readline`；也不启用 curses、dbm/gdbm、系统 UUID 后端。此限制针对 CPython，不改变完整 SDK 中独立的 Tcl/Tk 包。内置 mimalloc 涉及自由线程运行时的内部接口，不直接替换为普通公共 mimalloc。
 
@@ -198,11 +251,13 @@ Linux 的 sysconfig 分别计算当前配置前缀和 SDK 公共前缀，移除�
 
 完整清单与单库清单都由本地配方控制版本，不能用 registry override 替代 overlay 的版本声明。
 
+zlib 1.4 将导入库由 `z.lib`/`zd.lib` 改名为 `libz.lib`/`libzd.lib`，Windows 分支按实际文件探测（`libz` → `zs` → `z`），避免链接失败。官方 vcpkg 的 `python3` port 在本机无法替代本 overlay：它未设 `KillPython=false`，CPython 的 `KillPython` 目标使用 MSBuild 内联任务，在本机因权限报 `MSB4175`；且官方 port 不提供应用使用的 `cpython` 配置与 `CPython::Python` target，也不构建自由线程 ABI。因此 `python3` 继续保留本地 overlay。
+
 3.15.2 继续使用 `3.15t` 自由线程 ABI 和原有安装路径。Windows 的公共依赖补丁适配新增的 Expat `xcs.c/xcs.h` 工程项，仍链接公共 Expat 2.9.0；Ubuntu 26.04 沿用 `--with-system-expat`，不构建内置 Expat。两平台的构建与暂存目录包含完整版本号，避免升级时复用旧版本对象文件。源码与补丁检查不能替代两平台实际编译及消费验证。
 
 2026-10-27：Windows x64 / MSVC 19.44 的 3.15.2 Release、Debug 已通过源码构建、严格安装检查、独立解释器及 C++ 嵌入用例；九个公共 C 库的实际加载路径、Expat 上下文与位置接口、自由线程扩展及 Tk/Readline 禁用状态均通过检查。完整 SDK 两种配置各 27 项消费测试通过。pip 配置保持原样；本轮未构建 Ubuntu，也未重做 SDK 搬迁验证。
 
-port 沿用官方名称 `python3`，因此官方 pybind11 等库对 `python3` 的依赖也会解析到本地 overlay。消费工程通过 `CPython::Python` 明确选择共享库和自由线程 ABI，pybind11 只提供头文件，不另找系统 Python；单库清单 `vcpkg2.json` 不包含 pybind11。
+port 沿用官方名称 `python3`，因此官方 pybind11 等库对 `python3` 的依赖也会解析到本地 overlay。消费工程通过 `CPython::Python` 明确选择共享库和自由线程 ABI，pybind11 只提供头文件，不另找系统 Python；单库清单 `vcpkg-python3.json` 不包含 pybind11。
 
 安装后通过 `find_package(cpython CONFIG REQUIRED)` 和 `CPython::Python` 使用共享库，target 提供自由线程宏和 Debug 宏。Windows 解释器位于 `tools/python3/python.exe`、`tools/python3/debug/python_d.exe`；Linux 对应 `tools/python3/python3.15t`、`tools/python3/debug/python3.15td`。嵌入式宿主应使用 PyConfig 指向对应解释器的标准库目录。
 

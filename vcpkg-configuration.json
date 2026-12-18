@@ -1,7 +1,7 @@
 {
   "default-registry": {
     "kind": "builtin",
-    "baseline": "a073c28e52d920cb2465a17512324b3b6684d03a"
+    "baseline": "eecf7c2a5db0c23fd0a9830007c9a0c26076ed74"
   },
   "overlay-ports": ["ports"]
 }

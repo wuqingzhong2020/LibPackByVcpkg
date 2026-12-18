@@ -6,7 +6,7 @@
 
 本仓库是独立的第三方 SDK 构建项目，使用 vcpkg 清单模式编译和管理依赖。所有清单、自定义 ports、补丁和辅助脚本都在本仓库内；Qt、OpenCV、OCCT 等库共用兼容的底层依赖，并安装到同一套 SDK 中。版本、功能和链接方式以当前清单及 ports 为准。
 
-对于官方 vcpkg 维护的第三方库 port，即使在本项目环境中编译、安装或运行失败，也优先保留官方配方，先考虑通过本仓库的独立兼容脚本或后处理脚本修正。例如 VTK 继续使用官方 port，仅通过 `scripts/port-fixes/` 中的脚本清理 Linux 安装后遗留的空 `bin` 目录。只有脚本无法合理解决问题时，再评估自定义 port；具体处理及原因统一记录在 [ports 与兼容脚本说明](docs/custom-ports.md) 中。
+对于官方 vcpkg 维护的第三方库 port，即使在本项目环境中编译、安装或运行失败，也优先保留官方配方，先考虑通过本仓库的独立兼容脚本或后处理脚本修正。只有脚本无法合理解决问题时，再评估自定义 port；具体处理及原因统一记录在 [ports 与兼容脚本说明](docs/custom-ports.md) 中。VTK 因官方 port 仍停留在 ParaView 分支的 `9.3.0-pv5.12.1`，改用本仓库本地 port 提供上游 `9.7.2`；其余官方 port 随 baseline 取最新版本。
 
 这套依赖也为我个人探索点云文件的逆向建模准备开发环境，涉及 PCL、Qt、OCCT、IfcOpenShell、OpenCV、CGAL 等库，覆盖点云处理、图形界面、几何建模、模型交换与图像处理。选型遵循以下原则：
 
@@ -16,7 +16,7 @@
 
 许可筛选不限于 LGPL；MIT、BSD、Apache、BSL、MPL 等许可下符合商用闭源分发要求的组件，经审核后也可选用。对与该要求不兼容的 GPL/AGPL 等组件，应禁用、替换或通过白名单裁剪。例如，本仓库的自定义 CGAL 仅安装经审核、在履行许可义务后可用于商用闭源软件的模块与头文件子集，明确排除 GPL 模块及直接或间接依赖这些模块的头文件，并逐文件检查许可证与内部 include 依赖；升级或扩充范围时须重新审核白名单。各组件按自身实际适用的许可证履行义务；其中 LGPL、MPL 等许可涉及的库源码、覆盖文件修改、重新链接等要求分别按相应条款处理。具体许可条件及 CGAL 等库的功能限制见 [许可说明](docs/licensing.md) 与 [CGAL port 说明](docs/custom-ports.md#cgal)。
 
-PCL 只启用 `surface-on-nurbs`，保留点云处理和 NURBS 曲面拟合，不启用依赖 VTK 的 `visualization`。OCCT（`opencascade`）启用官方 `vtk` feature，与清单中的独立 VTK 库共用同一安装结果。
+PCL 只启用 `surface-on-nurbs`，保留点云处理和 NURBS 曲面拟合，不启用依赖 VTK 的 `visualization`。OCCT（`opencascade`）不启用 `vtk` feature，不再构建 `TKIVtk`，也不依赖 VTK；VTK 作为独立库由本地 port 提供。
 
 Boost 选择官方完整 `boost` 包，入口版本固定为 **1.92.0**，包含 `boost-geometry`、Boost.Python 等官方默认组件，不启用可选 `mpi`。当前固定 baseline 提供同系列 1.92.0 组件；只固定 `boost` 入口不能单独冻结所有传递组件，升级 baseline 时必须一起评估 Boost 组件版本。
 
@@ -178,10 +178,10 @@ Windows 和 Linux 的例外分别配置，只作用于对应 port，不会连带
 
 | port / 版本 | 平台与编译器 | 实际编译标准 | C++20 失败原因及验证范围 |
 | --- | --- | --- | --- |
-| `assimp` 6.0.5 | Windows x64 / vc143（MSVC 19.44） | C++17 | IFC 导入器 `IFCLoader.cpp` 的 `STEP::operator==` 在 C++20 反向比较候选下出现重载歧义（C2666）。保留官方 port，配置 `assimp=cpp17`；Debug、Release 编译及 vcpkg 安装检查均通过。 |
-| `assimp` 6.0.5 | Ubuntu 26.04.1 x64 / GCC 16.2.0 | C++17 | 实际 C++20 构建在 `IFCLoader.cpp:355` 的 `UnitsInContext == nullptr` 出现 `operator==` 重载歧义。Linux 单独配置 `assimp=cpp17`，保留官方 port；Debug、Release 编译及严格安装检查均通过。 |
-| `vtk` 9.3.0-pv5.12.1#18 | Windows x64 / vc143（MSVC 19.44） | C++17 | 内置 DIY2 的 `chobo/small_vector.hpp` 使用 C++20 已移除的 `std::allocator::reference`、`pointer` 等成员，产生 C2039 等错误。保留官方 port，配置 `vtk=cpp17`；Debug、Release 编译及 vcpkg 安装检查均通过。 |
-| `vtk` 9.3.0-pv5.12.1#18 | Ubuntu 26.04.1 x64 / GCC 16.2.0 | C++17 | 定向编译内置 DIY2 的 `small_vector<int, 4>`：C++20 下缺少 allocator 的 `reference`、`const_reference`、`pointer` 等成员，C++17 通过。Linux 单独配置 `vtk=cpp17`，保留官方 port；完整 Debug、Release 构建及严格安装检查均通过。 |
+| `assimp` 6.0.6 | Windows x64 / vc143（MSVC 19.44） | C++17 | IFC 导入器 `IFCLoader.cpp` 的 `STEP::operator==` 在 C++20 反向比较候选下出现重载歧义（C2666）。保留官方 port，配置 `assimp=cpp17`；Debug、Release 编译及 vcpkg 安装检查均通过。 |
+| `assimp` 6.0.6 | Ubuntu 26.04.1 x64 / GCC 16.2.0 | C++17 | 实际 C++20 构建在 `IFCLoader.cpp:355` 的 `UnitsInContext == nullptr` 出现 `operator==` 重载歧义。Linux 单独配置 `assimp=cpp17`，保留官方 port；Debug、Release 编译及严格安装检查均通过。（本轮未重建 Ubuntu，待后续验证。） |
+| `vtk` 9.7.2（本地 port） | Windows x64 / vc143（MSVC 19.44） | C++17 | 沿用 9.3 的回退原因：内置 DIY2 使用 C++20 已移除的 allocator 成员。VTK 9.7 可能已修复，但本轮**未按 C++20 重新实测**，因此暂留 `vtk=cpp17`；Debug、Release 全量构建及安装后检查已通过。移除该例外前必须先做 C++20 实测。 |
+| `vtk` 9.7.2（本地 port） | Ubuntu 26.04.1 x64 / GCC 16.2.0 | C++17 | 历史记录：9.3 定向编译内置 DIY2 的 `small_vector<int, 4>`，C++20 下缺少 allocator 的 `reference`/`const_reference`/`pointer`，C++17 通过。**本轮未验证 Ubuntu**。 |
 
 按 port 生成的标准例外文件只计入对应库的构建标识，调整一个例外时重编该库及受影响的依赖者。修改首选标准或公共标准脚本会影响所有相关库。fmt 继续使用 C++20，通过独立脚本关闭额外的模块库；这是构建选项修正，不属于标准回退，见 [ports 与兼容脚本说明](docs/custom-ports.md#fmt官方-port)。ICU 的 Windows Makefile 会追加 C++17，本仓库通过 [逐 port 编译命令修正](docs/custom-ports.md#icu官方-port) 落实 INI 选择的标准，同样保留官方 port。改变工具路径但沿用相同标签时，已有 CMake 消费缓存可能不再适用，建议同时指定新的 `BUILD_DIR`。
 
@@ -215,15 +215,22 @@ python build.py licenses
 
 ### 按需选择依赖清单
 
-编译环境统一填写在 `config.ini`；要编译哪些库、使用哪些版本由 JSON 清单决定。默认使用完整的 `vcpkg.json`，也可以通过 `--manifest`（简写 `-m`）选择另一份清单，例如只包含 CPython 的 `vcpkg2.json`：
+编译环境统一填写在 `config.ini`；要编译哪些库、使用哪些版本由 JSON 清单决定。默认使用完整的 `vcpkg.json`，也可以通过 `--manifest`（简写 `-m`）选择另一份清单：
+
+| 清单 | 用途 |
+| --- | --- |
+| `vcpkg.json` | 完整 SDK，维护当前所有第三方库 |
+| `vcpkg-modeling-suite.json` | `PointCloudReverseModeling` 逆向/参数化建模所需的第三方库 |
+| `vcpkg-python3.json` | 只包含 CPython 的单库清单 |
 
 ```text
-python build.py paths --manifest vcpkg2.json
-python build.py plan --manifest vcpkg2.json
-python build.py build --manifest vcpkg2.json --from-source
+python build.py paths --manifest vcpkg-python3.json
+python build.py plan --manifest vcpkg-python3.json
+python build.py build --manifest vcpkg-python3.json --from-source
+python build.py plan --manifest vcpkg-modeling-suite.json
 ```
 
-该清单用于单独构建和验证自定义 `python3` 3.15.2 自由线程共享库及九个必要公共 C 库；模块范围见 [CPython 配方说明](docs/custom-ports.md#python3)。完整 SDK 使用主清单 `vcpkg.json`，单独验证 CPython 时可选择这份精简清单。
+`vcpkg-python3.json` 用于单独构建和验证自定义 `python3` 3.15.2 自由线程共享库及九个必要公共 C 库；模块范围见 [CPython 配方说明](docs/custom-ports.md#python3)。`vcpkg-modeling-suite.json` 覆盖建模软件的直接依赖（PCL、OCCT、Qt、CPython、Eigen、Qhull 等），用于构建最小 SDK；其版本与完整清单保持一致。完整 SDK 使用主清单 `vcpkg.json`。
 
 可以复制清单为 `vcpkg.my-sdk.json` 等文件，分别修改 `dependencies`、`features`、`default-features` 和 `overrides`，再通过 `--manifest` 选择。文件须位于仓库内，参数中的相对路径以仓库根目录为基准；各清单共用根目录 `vcpkg-configuration.json` 的 baseline 与本仓库 overlay ports。
 
@@ -286,6 +293,8 @@ CPython 用例只依赖 `CPython::Python`，适用于只验证 CPython 的场景
 
 更新外部 vcpkg checkout 不会自动修改本仓库的 baseline。评估升级时，先调整 `vcpkg-configuration.json` 中的 baseline，再按需修改所选清单的 `overrides`，运行 `plan --manifest 清单文件` 查看计划；确认后用 `build --manifest 清单文件` 编译。使用默认清单时省略 `--manifest` 即可。保留原 override 即继续使用该固定版本。Qt、Boost 等配套模块应一起评估；未逐项固定的传递依赖仍由 baseline 和依赖约束解析，更新 baseline 时也要检查其变化。参见 [vcpkg 版本规则](https://learn.microsoft.com/en-us/vcpkg/users/versioning#overrides)。
 
+版本来源判断、当前维护版本、为什么要自维护本地 port、升级步骤与回退方式见 [ports 与兼容脚本说明](docs/custom-ports.md)。
+
 ### 可选参数
 
 | 参数 | 用法 |
@@ -315,7 +324,7 @@ build.py → scripts/cli.py → scripts/config.py 读取 INI → 执行所选命
 | 文件 | 职责 |
 | --- | --- |
 | `config.ini.example` | 配置项与填写示例 |
-| `vcpkg.json` / `vcpkg2.json` | 完整 SDK 与 CPython 单库清单 |
+| `vcpkg.json` / `vcpkg-modeling-suite.json` / `vcpkg-python3.json` | 完整 SDK、建模软件依赖与 CPython 单库清单 |
 | `vcpkg-configuration.json` | 官方 registry baseline 与本仓库 overlay 注册 |
 | `ports/` / `scripts/port-fixes/` | 自定义配方、补丁与官方 port 的局部兼容脚本 |
 | `scripts/config.py` | 读取配置、计算目录；在 `BUILD_DIR/triplets/` 生成 vcpkg 配置 |
@@ -360,11 +369,11 @@ target_link_libraries(app PRIVATE TBB::tbb Eigen3::Eigen)
 python build.py verify --installed-root D:/sdk/robot-cam-installed --config both
 ```
 
-完整清单 `vcpkg.json` 和单库清单 `vcpkg2.json` 均直接选择自定义 `python3` 3.15.2 自由线程 SDK；其版本由本地 port 控制。模块范围与 ABI 见 [ports 说明](docs/custom-ports.md#python3)，产品分发条件见 [许可说明](docs/licensing.md)。
+完整清单 `vcpkg.json`、建模软件清单 `vcpkg-modeling-suite.json` 和单库清单 `vcpkg-python3.json` 均直接选择自定义 `python3` 3.15.2 自由线程 SDK；其版本由本地 port 控制。模块范围与 ABI 见 [ports 说明](docs/custom-ports.md#python3)，产品分发条件见 [许可说明](docs/licensing.md)。
 
 CPython 复用 vcpkg 的九个公共动态库：libffi、mpdecimal、zlib、OpenSSL、SQLite3、zstd、bzip2、liblzma、Expat。保留上游配套的 mimalloc 和 HACL；当前不引入 Tcl/Tk、GNU Readline，禁用 `_tkinter` 与 `readline`。SDK 主清单中的独立 Tcl/Tk 包不因此成为 CPython 的依赖。
 
-已选的 `pybind11` 和官方完整 Boost 中的 `boost-python`、`boost-parameter-python` 使用同一个自定义 `python3` SDK；各平台的编译和运行兼容性分别验证。其他库新增 Python SDK 依赖或绑定时，仍先交由用户判断。Meson、GLib 等构建工具使用宿主 Python 脚本，不因此开启目标库的 Python 绑定。
+已选的 `pybind11` 和官方完整 Boost 中的 `boost-python`、`boost-parameter-python` 使用官方 `python3`；各平台的编译和运行兼容性分别验证。其他库新增 Python SDK 依赖或绑定时，仍先交由用户判断。Meson、GLib 等构建工具使用宿主 Python 脚本，不因此开启目标库的 Python 绑定。
 
 ### 验证范围
 
